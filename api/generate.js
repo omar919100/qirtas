@@ -53,8 +53,6 @@ module.exports = async (req, res) => {
       return res.status(r.status).json({ error: code, code });
     }
     let text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
-    // إذا كرر النموذج مفتاح sections، ندمج المصفوفات في مصفوفة واحدة
-    text = text.replace(/\]\s*,\s*"sections"\s*:\s*\[/g, ',');
     return res.status(200).json({ text });
   } catch (e) {
     return res.status(502).json({ error: 'network', code: 'network' });
