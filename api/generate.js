@@ -23,7 +23,11 @@ module.exports = async (req, res) => {
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
         response_format: { type: 'json_object' },
-        messages: [{ role: 'user', content: prompt }]
+        temperature: 0.4,
+        messages: [
+          { role: 'system', content: 'أعد كائن JSON واحداً صالحاً. كل مفتاح يظهر مرة واحدة فقط، وكل الأقسام داخل مصفوفة sections واحدة.' },
+          { role: 'user', content: prompt }
+        ]
       })
     });
     const j = await r.json().catch(() => ({}));
@@ -32,7 +36,9 @@ module.exports = async (req, res) => {
       const code = t === 'insufficient_quota' ? 'quota' : r.status === 429 ? 'rate_limited' : 'openai_' + r.status;
       return res.status(r.status).json({ error: code, code });
     }
-    const text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    let text = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '';
+    // إذا كرر النموذج مفتاح sections، ندمج المصفوفات في مصفوفة واحدة
+    text = text.replace(/\]\s*,\s*"sections"\s*:\s*\[/g, ',');
     return res.status(200).json({ text });
   } catch (e) {
     return res.status(502).json({ error: 'network', code: 'network' });
