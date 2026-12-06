@@ -393,7 +393,7 @@ const TPLS=[['t1','مختبر'],['t2','عصري'],['t3','ناعم'],['t4','مر�
 const GRADES=['الأول الابتدائي','الثاني الابتدائي','الثالث الابتدائي','الرابع الابتدائي','الخامس الابتدائي','السادس الابتدائي','الأول المتوسط','الثاني المتوسط','الثالث المتوسط','الأول الثانوي','الثاني الثانوي','الثالث الثانوي'];
 const S={cs:'',base:null,dk:'gen',cat:'bro',type:'tri',tpl:'t1',pal:0,c1:PALS[0][1],c2:PALS[0][2],soft:PALS[0][3],q:PALS[0][4],data:null,info:{},img:null,sides:{},side:'front',pv:0,pvSide:'front',dname:''};
 let sample=null,downloads=null;
-(async()=>{try{sample=await claude.use('sample')}catch(e){}try{downloads=await claude.use('downloads')}catch(e){}})();
+(async()=>{try{sample=await claude.use('sample')}catch(e){}try{downloads=await claude.use('downloads')}catch(e){}if(!sample)sample=async p=>{const r=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:p})});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||('server_'+r.status));e.code=j.code||e.message;throw e}return {text:j.text||''}};if(!downloads)downloads={save:async({filename,data})=>{const u=URL.createObjectURL(data);const a=document.createElement('a');a.href=u;a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}};})();
 
 function go(v){if(v=='admin'&&!(isAdmin&&db))return;['home','cat','gal','form','editor','cart','checkout','success','admin'].forEach(x=>$(x).classList.toggle('hide',x!==v));scrollTo(0,0);if(v=='gal')thumbFit();if(v=='editor'&&S.data)fit();if(v=='cart')drawCart();if(v=='checkout')drawCheckout();if(v=='admin')drawAdmin();paintCart()}
 $('f_grade').innerHTML='<option value="">اختر الصف</option>'+GRADES.map(g=>`<option>${g}</option>`).join('');
@@ -592,7 +592,7 @@ drawOpts();
 function lighten(h){const n=parseInt(h.slice(1),16);const m=x=>Math.round(x+(255-x)*.9);return `rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`}
 function why(e){
   const c=String((e&&(e.code||e.message))||'');if(!c)return '';
-  const M={rate_limited:'تجاوزتَ حد الاستخدام، انتظر قليلاً ثم أعد المحاولة',not_granted:'لم تُمنح الصفحة إذن الذكاء الاصطناعي، أعد المحاولة ووافق عند السؤال',short:'أعاد النموذج أقساماً أقل من المطلوب',empty:'أعاد النموذج محتوى ناقصاً'};
+  const M={no_key:'لم يُضبط مفتاح OpenAI على الخادم بعد',quota:'انتهى رصيد OpenAI، اشحن الرصيد ثم أعد المحاولة',rate_limited:'تجاوزتَ حد الاستخدام، انتظر قليلاً ثم أعد المحاولة',not_granted:'لم تُمنح الصفحة إذن الذكاء الاصطناعي، أعد المحاولة ووافق عند السؤال',short:'أعاد النموذج أقساماً أقل من المطلوب',empty:'أعاد النموذج محتوى ناقصاً'};
   return ' (السبب: '+(M[c]||(e&&e.name==='SyntaxError'?'تعذّر قراءة رد النموذج':c.slice(0,90)))+')';
 }
 async function generate(){
