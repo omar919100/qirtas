@@ -1,5 +1,21 @@
 // مسار خادم على Vercel: يستقبل نص الطلب من الموقع ويرسله إلى OpenAI.
 // المفتاح يُقرأ من متغير البيئة OPENAI_API_KEY ولا يظهر للزوار أبداً.
+const S = { type: 'string' };
+const A = { type: 'array', items: S };
+const SCHEMA = {
+  name: 'brochure', strict: true,
+  schema: {
+    type: 'object', additionalProperties: false,
+    required: ['title', 'intro', 'theme', 'pal', 'tip', 'heads', 'sections', 'vocab', 'summary', 'quiz'],
+    properties: {
+      title: S, intro: S, theme: S, pal: { type: 'integer' }, tip: S, heads: A,
+      sections: { type: 'array', items: { type: 'object', additionalProperties: false,
+        required: ['h', 'text', 'points', 'art'], properties: { h: S, text: S, points: A, art: S } } },
+      vocab: A, summary: S, quiz: A
+    }
+  }
+};
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
 
@@ -22,7 +38,7 @@ module.exports = async (req, res) => {
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || 'gpt-4o-mini',
-        response_format: { type: 'json_object' },
+        response_format: { type: 'json_schema', json_schema: SCHEMA },
         temperature: 0.4,
         messages: [
           { role: 'system', content: 'أعد كائن JSON واحداً صالحاً. كل مفتاح يظهر مرة واحدة فقط، وكل الأقسام داخل مصفوفة sections واحدة.' },
