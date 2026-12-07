@@ -45,6 +45,9 @@ button{font-family:inherit;cursor:pointer}
 select:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
 /* site font: Tajawal for text, VIP Hala stays for logo, headings and brochures */
 body{font-family:'Tajawal',Tahoma,sans-serif}input,select,textarea{font-family:inherit}
+/* editor fits phone screens: brochure shown first, scaled to width */
+.ed{grid-template-columns:320px minmax(0,1fr)}.ed>*{min-width:0}.stage{overflow:hidden;max-width:100%}
+@media(max-width:900px){.ed{grid-template-columns:minmax(0,1fr)}#editor .ed>.side{order:2}}
 /* home */
 .sec-w{max-width:1180px;margin:0 auto;padding:0 18px}
 .heroz{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:56px 0 40px;background:radial-gradient(circle at 90% 0,#facc1522,transparent 40%)}
