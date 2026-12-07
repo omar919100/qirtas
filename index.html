@@ -48,6 +48,10 @@ body{font-family:'Tajawal',Tahoma,sans-serif}input,select,textarea{font-family:i
 /* editor fits phone screens: brochure shown first, scaled to width */
 .ed{grid-template-columns:320px minmax(0,1fr)}.ed>*{min-width:0}.stage{overflow:hidden;max-width:100%}
 @media(max-width:900px){.ed{grid-template-columns:minmax(0,1fr)}#editor .ed>.side{order:2}}
+/* image mode: the whole brochure is one AI-drawn picture */
+.sheet.imgmode{padding:0!important;background:#fff!important;overflow:hidden}.sheet.imgmode::before,.sheet.imgmode::after{display:none!important}
+.sheet.imgmode>img.aimg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}.sheet.imgmode{position:relative}
+#editor.aim .side>label,#editor.aim .side>select,#editor.aim .side>.chint,#editor.aim .side>.row,#editor.aim .side>div[style*="height:12px"],#editor.aim .lk-ed,#editor.aim .ed .hint,#editor.aim #colorBanner{display:none!important}
 /* home */
 .sec-w{max-width:1180px;margin:0 auto;padding:0 18px}
 .heroz{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:56px 0 40px;background:radial-gradient(circle at 90% 0,#facc1522,transparent 40%)}
@@ -335,7 +339,7 @@ select.need{border-color:var(--a);box-shadow:0 0 0 4px #facc1566;animation:nd 1.
       <input type="file" id="imgin" accept="image/*" class="hide">
       <div class="actions" style="flex-direction:column;margin-top:16px">
         <div id="pchip" class="pbar" style="margin:0 0 4px;padding:8px 14px"></div><button class="btn gold" onclick="addCart(true)"><svg class="i"><use href="#i-ct"/></svg>أضف إلى السلة</button><button class="btn alt" id="dl" onclick="download()"></button><button class="btn alt" id="prt" onclick="printIt()"></button>
-        <button class="btn alt lk-ed" onclick="redesign()"><svg class="i"><use href="#i-pl"/></svg>إعادة التصميم</button><button class="btn alt" onclick="generate()"><svg class="i"><use href="#i-rf"/></svg>إعادة توليد المحتوى</button></div>
+        <button class="btn alt lk-ed" onclick="redesign()"><svg class="i"><use href="#i-pl"/></svg>إعادة التصميم</button><button class="btn alt" onclick="generate()"><svg class="i"><use href="#i-rf"/></svg>إعادة إنشاء المطوية</button></div>
       <div class="err" id="err2"></div>
     </div>
     <div><div class="cbanner" id="colorBanner" role="button" tabindex="0" onclick="$('colorSel').focus()">اختر اللون من قائمة «لون المطوية» لتظهر صور المطوية المناسبة له.</div><div class="tabs" id="sidetabs"></div><p class="hint">اضغط على أي نص لتعديله • اضغط على الرسمة لتبديلها • اضغط على الصورة الكبيرة لرفع صورتك</p>
@@ -391,7 +395,7 @@ select.need{border-color:var(--a);box-shadow:0 0 0 4px #facc1566;animation:nd 1.
   <div class="tabs" id="pvtabs"></div><div class="th" id="pvth"></div>
   <div class="actions" style="margin-top:14px"><button class="btn" onclick="pick(S.pv)">اختيار هذا التصميم</button><button class="btn alt" onclick="$('modal').classList.add('hide')">إغلاق</button></div>
 </div></div>
-<div class="load hide" id="load"><div class="spin"></div><div>جارٍ كتابة محتوى المطوية…</div></div>
+<div class="load hide" id="load"><div class="spin"></div><div id="loadmsg">جارٍ كتابة محتوى المطوية…</div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -489,7 +493,7 @@ function printIt(){
 }
 function overflows(sh){return sh.scrollHeight>sh.clientHeight+2||[...sh.querySelectorAll('.pc,.cols,.fold')].some(e=>e.scrollHeight>e.clientHeight+2)}
 function autoFit(){
-  const sh=$('sheet');if(!sh.offsetWidth||!S.data)return;
+  const sh=$('sheet');if(!sh.offsetWidth||!S.data||S.aimg)return;
   const keep=S.side,sides=Object.keys(S.sides);let f=parseFloat(sh.style.fontSize)||13;
   for(let n=0;n<16;n++){let bad=false;for(const sd of sides){if(S.side!==sd)setSide(sd);if(overflows(sh))bad=true}if(!bad)break;f-=.5;sh.style.fontSize=f+'px'}
   if(S.side!==keep)setSide(keep);
@@ -603,7 +607,7 @@ drawOpts();
 function lighten(h){const n=parseInt(h.slice(1),16);const m=x=>Math.round(x+(255-x)*.9);return `rgb(${m(n>>16)},${m(n>>8&255)},${m(n&255)})`}
 function why(e){
   const c=String((e&&(e.code||e.message))||'');if(!c)return '';
-  const M={no_key:'لم يُضبط مفتاح OpenAI على الخادم بعد',quota:'انتهى رصيد OpenAI، اشحن الرصيد ثم أعد المحاولة',rate_limited:'تجاوزتَ حد الاستخدام، انتظر قليلاً ثم أعد المحاولة',not_granted:'لم تُمنح الصفحة إذن الذكاء الاصطناعي، أعد المحاولة ووافق عند السؤال',short:'أعاد النموذج أقساماً أقل من المطلوب',empty:'أعاد النموذج محتوى ناقصاً'};
+  const M={blocked:'رفض نموذج الرسم هذا الطلب، غيّر صياغة اسم الدرس ثم حاول مرة أخرى',network:'تعذّر الاتصال بالخادم، تحقق من الإنترنت ثم أعد المحاولة',no_key:'لم يُضبط مفتاح OpenAI على الخادم بعد',quota:'انتهى رصيد OpenAI، اشحن الرصيد ثم أعد المحاولة',rate_limited:'تجاوزتَ حد الاستخدام، انتظر قليلاً ثم أعد المحاولة',not_granted:'لم تُمنح الصفحة إذن الذكاء الاصطناعي، أعد المحاولة ووافق عند السؤال',short:'أعاد النموذج أقساماً أقل من المطلوب',empty:'أعاد النموذج محتوى ناقصاً'};
   return ' (السبب: '+(M[c]||(e&&e.name==='SyntaxError'?'تعذّر قراءة رد النموذج':c.slice(0,90)))+')';
 }
 async function generate(){
@@ -614,17 +618,48 @@ async function generate(){
   const inEd=!$('editor').classList.contains('hide'),T=TYPES[S.type];
   $('load').classList.remove('hide');
   let data;
-  try{if(!sample)throw new Error('nosample');data=await aiRetry(info,T.n,S.type)}
+  let aimg=null;
+  try{if(!sample)throw new Error('nosample');$('loadmsg').textContent='جارٍ كتابة محتوى المطوية…';data=await aiRetry(info,T.n,S.type);$('loadmsg').textContent='جارٍ رسم المطوية بالذكاء الاصطناعي… قد يستغرق دقيقة أو دقيقتين';aimg=await drawImg(info,data,S.type)}
   catch(e){
     $('load').classList.add('hide');console.error('generate failed',e);
     const m=e&&e.message==='openai_only'?'هذه الصفحة لا تولّد المطويات. التوليد يتم عبر OpenAI فقط من مشروع الخادم (qirtas-backend): شغّله بعد وضع OPENAI_API_KEY في .env.local ثم افتح http://localhost:3000. لم يتم إنشاء أي مطوية.':e&&e.message==='nosample'?'خدمة الذكاء الاصطناعي غير متاحة في هذه الصفحة حالياً. افتح الموقع من حسابك في claude.ai ثم أعد المحاولة. لم يتم إنشاء أي مطوية.':'تعذّر توليد محتوى الدرس من الذكاء الاصطناعي، ولم يتم إنشاء مطوية فارغة. فضلاً حاول مرة أخرى.'+why(e);
     if(inEd)$('err2').textContent=m;else{go('form');$('err').textContent=m}
     return;
   }
-  S.info=info;S.data=data;S.dk=catOf(info.subject);
+  S.info=info;S.data=data;S.aimg=aimg;S.dk=catOf(info.subject);
   
   $('load').classList.add('hide');
   render();go('editor');$('err2').textContent='';fit();autoFit();fit();dlLabel();paintPrices();
+}
+/* ---------- رسم المطوية كاملة كصورة عبر نموذج الرسم من OpenAI ---------- */
+const LAYOUT={
+ tri:'a landscape TRI-FOLD brochure (one side) with three equal vertical panels separated by thin dashed fold lines. RIGHT panel: sections 1 and 2, then the vocabulary box. MIDDLE panel (the cover): the main title inside a big cloud-shaped badge, two small pill labels with the subject and the lesson, one large central cartoon illustration about the lesson, and the student info box at the bottom. LEFT panel: sections 3 and 4, then the summary box.',
+ bi:'a landscape BI-FOLD brochure (one side) with two equal vertical panels separated by a thin dashed fold line. RIGHT panel (the cover): the main title inside a big cloud-shaped badge, a large cartoon illustration about the lesson and the student info box. LEFT panel: the sections, the vocabulary box and the summary box.',
+ fb:'a portrait A4 single-page educational sheet: the main title in a big cloud-shaped badge at the top with a cartoon illustration, the sections in rounded boxes arranged in two columns, then the vocabulary and summary boxes, and the student info box at the bottom.',
+ por:'a portrait A4 single-page educational poster: the main title in a big cloud-shaped badge at the top with a cartoon illustration, the sections in rounded boxes arranged in two columns, then the vocabulary and summary boxes, and the student info box at the bottom.',
+ lan:'a landscape A4 single-page educational sheet with three columns (no fold lines): the main title banner across the top, the sections in rounded boxes, a large central cartoon illustration, the vocabulary and summary boxes, and the student info box.'
+};
+function imgPrompt(info,d,type){
+  const q=t=>'«'+String(t||'').trim()+'»',has=t=>t&&!/^…+$/.test(String(t).trim());
+  const sec=(d.sections||[]).slice(0,4).map((x,i)=>`Section ${i+1}: header ${q(x.h)}; text ${q(x.text)}; bullets: ${(x.points||[]).slice(0,2).map(q).join(' / ')}`).join('\n');
+  const who=[['الاسم',info.name],['الصف',info.grade],['المعلم/ة',info.teacher],['المدرسة',info.school]].filter(a=>has(a[1])).map(a=>q(a[0]+': '+a[1])).join(' / ');
+  return `Design ${LAYOUT[type]||LAYOUT.tri}
+It is a school brochure for Arabic-speaking students. Style: cute, colorful cartoon educational illustration in a clean flat-vector look with soft shading, on a white background; main color ${S.c1}, accent color ${S.c2}, with soft matching tints; rounded content boxes with dark pill-shaped section headers; a small relevant cartoon icon beside each section; playful doodles and decorations that fit the subject in the corners and soft waves along the bottom edge. Print-ready layout with generous margins: nothing cut off, nothing overlapping.
+ALL text is Arabic, right-to-left, and must be written EXACTLY as given between « » with correct Arabic letters, joining and spelling. Do not add any other words, no English, no numbers that are not given, no watermark, no logo.
+Subject: ${q(info.subject)}
+Main title: ${q(d.title||info.lesson)}
+Lesson: ${q(info.lesson)}
+${sec}
+Vocabulary box header ${q('مفردات مهمة')} with the words: ${(d.vocab||[]).slice(0,6).map(q).join(' / ')}
+Summary box header ${q('خلاصة')} with the text: ${q(d.summary)}
+Student info box: ${who||q('الاسم: ……………')}
+Make every Arabic word large and clear enough to read when printed on A4.`;
+}
+async function drawImg(info,d,type){
+  const r=await fetch('/api/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:imgPrompt(info,d,type),or:TYPES[type].or})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok||!j.image){const e=new Error(j.error||('image_'+r.status));e.code=j.code||e.message;throw e}
+  return j.image;
 }
 function redesign(){
   let d;do{d=DES[Math.floor(Math.random()*DES.length)]}while(d[0]===S.tpl&&d[1]===S.pal);
@@ -635,17 +670,18 @@ function render(){
   const T=TYPES[S.type];
   S.sides={front:inner(S.type,'front',S.data,S.info)};
   if(T.sides==2)S.sides.back=inner(S.type,'back',S.data,S.info);
+  if(S.aimg)S.sides={front:'<img class="aimg" alt="" src="'+S.aimg+'">'};
   S.side='front';
   const sh=$('sheet');sh.className=`sheet ${T.or} ${S.tpl} dk-${S.dk||'gen'}`;sh.style.fontSize=T.fs+'px';sh.innerHTML=S.sides.front;
   tabs();$('e_tpl').value=S.tpl;drawOpts();applyStyle();
 }
 function tabs(){
-  $('sidetabs').innerHTML=TYPES[S.type].sides==2?[['front','الوجه (الخارجي)'],['back','الظهر (الداخلي)']].map(s=>`<button class="tab ${S.side==s[0]?'on':''}" onclick="setSide('${s[0]}')">${s[1]}</button>`).join(''):'';
+  $('sidetabs').innerHTML=TYPES[S.type].sides==2&&!S.aimg?[['front','الوجه (الخارجي)'],['back','الظهر (الداخلي)']].map(s=>`<button class="tab ${S.side==s[0]?'on':''}" onclick="setSide('${s[0]}')">${s[1]}</button>`).join(''):'';
 }
 function setSide(s){const sh=$('sheet');S.sides[S.side]=sh.innerHTML;S.side=s;sh.innerHTML=S.sides[s];tabs()}
 function applyStyle(){
   const sh=$('sheet');sh.classList.remove('t1','t2','t3','t4');sh.classList.add(S.tpl);
-  sh.classList.toggle('hasimg',!!S.img);sh.classList.toggle('noimg',(S.cs||'')==='');sh.style.setProperty('--img',S.img?`url("${S.img}")`:'none');
+  sh.classList.toggle('hasimg',!!S.img);sh.classList.toggle('imgmode',!!S.aimg);$('editor').classList.toggle('aim',!!S.aimg);sh.classList.toggle('noimg',(S.cs||'')==='');sh.style.setProperty('--img',S.img?`url("${S.img}")`:'none');
   sh.style.setProperty('--p',S.c1);sh.style.setProperty('--a',S.c2);sh.style.setProperty('--soft',S.soft);sh.style.setProperty('--q',S.q||S.c1);
   $('e_tpl').value=S.tpl;drawOpts();fit();if(!$('editor').classList.contains('hide'))autoFit();
 }
@@ -715,14 +751,14 @@ function dlLabel(){lockEd();
 function snap(){S.sides[S.side]=$('sheet').innerHTML}
 function addCart(g){
   if(!S.data)return;snap();
-  const body={type:S.type,tpl:S.tpl,c1:S.c1,c2:S.c2,soft:S.soft,q:S.q,dk:S.dk,fs:parseFloat($('sheet').style.fontSize),pal:S.pal,cs:S.cs||'',base:S.base,img:S.img,sides:{...S.sides},side:S.side,info:S.info,data:S.data,name:`${PRL[S.type]} — ${S.info.lesson}`};
+  const body={type:S.type,tpl:S.tpl,c1:S.c1,c2:S.c2,soft:S.soft,q:S.q,dk:S.dk,fs:parseFloat($('sheet').style.fontSize),pal:S.pal,cs:S.cs||'',base:S.base,img:S.img,aimg:!!S.aimg,sides:{...S.sides},side:S.side,info:S.info,data:S.data,name:`${PRL[S.type]} — ${S.info.lesson}`};
   let it=ITEMS.find(x=>x.id===S.itemId);
   if(it)Object.assign(it,body);else{it={id:'d'+Date.now(),paid:false,...body};ITEMS.push(it);S.itemId=it.id}
   persist();dlLabel();if(g)go('cart');else paintCart();
 }
 function openItem(id){
   const it=ITEMS.find(x=>x.id===id);if(!it)return;
-  Object.assign(S,{type:it.type,tpl:it.tpl,c1:it.c1,c2:it.c2,soft:it.soft,q:it.q||it.c1,dk:it.dk,pal:it.pal,cs:it.cs||'',base:it.base||{c1:it.c1,c2:it.c2,soft:it.soft,q:it.q||it.c1,pal:it.pal},img:it.img,sides:{...it.sides},side:it.side,info:it.info,data:it.data,itemId:id});
+  Object.assign(S,{type:it.type,tpl:it.tpl,c1:it.c1,c2:it.c2,soft:it.soft,q:it.q||it.c1,dk:it.dk,pal:it.pal,cs:it.cs||'',base:it.base||{c1:it.c1,c2:it.c2,soft:it.soft,q:it.q||it.c1,pal:it.pal},img:it.img,aimg:!!it.aimg,sides:{...it.sides},side:it.side,info:it.info,data:it.data,itemId:id});
   const T=TYPES[S.type],sh=$('sheet');sh.className=`sheet ${T.or} ${S.tpl} dk-${S.dk||'gen'}`;sh.style.fontSize=(it.fs||T.fs)+'px';sh.innerHTML=S.sides[S.side];
   tabs();drawOpts();go('editor');applyStyle();dlLabel();paintPrices();
 }
