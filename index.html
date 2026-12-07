@@ -37,6 +37,10 @@ button{font-family:inherit;cursor:pointer}
 .nav a{color:var(--p);font-weight:700;cursor:pointer;font-size:16px}.nav a:hover{color:var(--a2)}.nav .sp{flex:1}
 .nav .btn{padding:9px 20px;font-size:15px}
 @media(max-width:720px){.nav a{display:none}}
+/* mobile header fix */
+.nav .sp{background:none;padding:0;border-radius:0}.logo{min-width:0}.logo b,.nav .btn,.top .btn{white-space:nowrap}.nav .btn{flex:none}
+@media(max-width:520px){.nav .in{gap:8px;padding:10px 12px}.logo{gap:6px}.logo svg{width:30px;height:30px}.logo b{font-size:clamp(16px,5vw,21px)}.logo b i{padding:2px 6px}.nav .btn{padding:8px 12px;font-size:13px}}
+@media(max-width:380px){.xs-hide{display:none}}
 /* home */
 .sec-w{max-width:1180px;margin:0 auto;padding:0 18px}
 .heroz{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:56px 0 40px;background:radial-gradient(circle at 90% 0,#facc1522,transparent 40%)}
@@ -238,7 +242,7 @@ select.need{border-color:var(--a);box-shadow:0 0 0 4px #facc1566;animation:nd 1.
     <a onclick="document.getElementById('features').scrollIntoView({behavior:'smooth'})">المزايا</a>
     <a onclick="document.getElementById('how').scrollIntoView({behavior:'smooth'})">كيف تعمل؟</a>
     <span class="sp"></span>
-    <button class="btn gold" onclick="go('cat')">ابدأ التصميم</button>
+    <button class="btn gold" onclick="go('cat')">ابدأ<span class="xs-hide"> التصميم</span></button>
   </div></div>
   <div class="sec-w"><div class="heroz">
     <div>
@@ -716,7 +720,7 @@ function openItem(id){
 function rmItem(id){ITEMS=ITEMS.filter(i=>i.id!==id);if(S.itemId===id)S.itemId=null;persist();drawCart()}
 function drawCart(){
   const c=cartItems(),t=c.reduce((a,i)=>a+price(i.type),0);
-  $('cartl').innerHTML=c.length?c.map(i=>`<div class="ci"><div style="flex:1;min-width:160px"><b>${esc(i.name)}</b><small>${PRL[i.type]}</small></div><div class="pr">${fmt(price(i.type))}</div><button class="btn alt" style="padding:8px 14px;font-size:14px" onclick="openItem('${i.id}')">عرض وتعديل</button><button class="btn alt" style="padding:8px 14px;font-size:14px" onclick="rmItem('${i.id}')"><svg class="i" style="margin:0"><use href="#i-tr"/></svg></button></div>`).join(''):`<p class="hint">السلة فارغة. ابدأ بتصميم مطويتك الأولى.</p><div class="actions"><button class="btn gold" onclick="go('cat')">ابدأ التصميم</button></div>`;
+  $('cartl').innerHTML=c.length?c.map(i=>`<div class="ci"><div style="flex:1;min-width:160px"><b>${esc(i.name)}</b><small>${PRL[i.type]}</small></div><div class="pr">${fmt(price(i.type))}</div><button class="btn alt" style="padding:8px 14px;font-size:14px" onclick="openItem('${i.id}')">عرض وتعديل</button><button class="btn alt" style="padding:8px 14px;font-size:14px" onclick="rmItem('${i.id}')"><svg class="i" style="margin:0"><use href="#i-tr"/></svg></button></div>`).join(''):`<p class="hint">السلة فارغة. ابدأ بتصميم مطويتك الأولى.</p><div class="actions"><button class="btn gold" onclick="go('cat')">ابدأ<span class="xs-hide"> التصميم</span></button></div>`;
   $('cartsum').innerHTML=c.length?`<div class="sr"><span>عدد التصاميم</span><b>${c.length}</b></div><div class="sr tot"><span>الإجمالي</span><b>${fmt(t)}</b></div><div class="actions"><button class="btn gold" onclick="go('checkout')">إتمام الطلب والدفع</button><button class="btn alt" onclick="go('cat')">إضافة تصميم آخر</button></div>`:'';
   const paid=ORDERS.filter(o=>o.status==='paid'&&o.verified);
   $('ordersbox').classList.toggle('hide',!paid.length);
