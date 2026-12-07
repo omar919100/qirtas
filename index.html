@@ -41,6 +41,7 @@ button{font-family:inherit;cursor:pointer}
 .nav .sp{background:none;padding:0;border-radius:0}.logo{min-width:0}.logo b,.nav .btn,.top .btn{white-space:nowrap}.nav .btn{flex:none}
 @media(max-width:520px){.nav .in{gap:8px;padding:10px 12px}.logo{gap:6px}.logo svg{width:30px;height:30px}.logo b{font-size:clamp(16px,5vw,21px)}.logo b i{padding:2px 6px}.nav .btn{padding:8px 12px;font-size:13px}}
 .xs-hide{margin-inline-start:.3em}@media(max-width:380px){.xs-hide{display:none}}
+select:disabled,.btn:disabled{opacity:.5;cursor:not-allowed}
 /* home */
 .sec-w{max-width:1180px;margin:0 auto;padding:0 18px}
 .heroz{display:grid;grid-template-columns:1.05fr .95fr;gap:30px;align-items:center;padding:56px 0 40px;background:radial-gradient(circle at 90% 0,#facc1522,transparent 40%)}
@@ -318,17 +319,17 @@ select.need{border-color:var(--a);box-shadow:0 0 0 4px #facc1566;animation:nd 1.
   <div class="top"><div class="logo"><b>مطويات <i>قرطاس</i></b></div>
     <div style="display:flex;gap:8px"><button class="btn alt" onclick="go('gal')" style="padding:9px 14px;font-size:14px"><svg class="i"><use href="#i-pl"/></svg>تغيير التصميم</button><button class="btn alt" onclick="go('form')" style="padding:9px 14px;font-size:14px"><svg class="i"><use href="#i-ar"/></svg>تعديل البيانات</button></div></div>
   <div class="ed">
-    <div class="card side"><h2>التخصيص</h2>
+    <div class="card side"><h2>التخصيص</h2><div class="chint" id="lockNote">🔒 تغيير الألوان والقالب والصورة متاح بعد إتمام الدفع.</div>
       <label>القالب</label><select id="e_tpl" onchange="S.tpl=this.value;applyStyle()"></select>
       <div style="height:12px"></div><label for="colorSel">لون المطوية</label>
       <select id="colorSel" onchange="chooseColor(this.value)"></select>
       <div class="chint" id="colorHint"></div>
       
-      <div class="row"><label style="margin:0">الصورة</label><span><button class="btn alt" style="padding:7px 12px;font-size:14px;box-shadow:none" onclick="$('imgin').click()"><svg class="i"><use href="#i-im"/></svg>رفع</button> <button class="btn alt" style="padding:7px 12px;font-size:14px;box-shadow:none" onclick="S.img=null;applyStyle()">إزالة</button></span></div>
+      <div class="row"><label style="margin:0">الصورة</label><span><button class="btn alt lk-ed" style="padding:7px 12px;font-size:14px;box-shadow:none" onclick="$('imgin').click()"><svg class="i"><use href="#i-im"/></svg>رفع</button> <button class="btn alt lk-ed" style="padding:7px 12px;font-size:14px;box-shadow:none" onclick="S.img=null;applyStyle()">إزالة</button></span></div>
       <input type="file" id="imgin" accept="image/*" class="hide">
       <div class="actions" style="flex-direction:column;margin-top:16px">
         <div id="pchip" class="pbar" style="margin:0 0 4px;padding:8px 14px"></div><button class="btn gold" onclick="addCart(true)"><svg class="i"><use href="#i-ct"/></svg>أضف إلى السلة</button><button class="btn alt" id="dl" onclick="download()"></button><button class="btn alt" id="prt" onclick="printIt()"></button>
-        <button class="btn alt" onclick="redesign()"><svg class="i"><use href="#i-pl"/></svg>إعادة التصميم</button><button class="btn alt" onclick="generate()"><svg class="i"><use href="#i-rf"/></svg>إعادة توليد المحتوى</button></div>
+        <button class="btn alt lk-ed" onclick="redesign()"><svg class="i"><use href="#i-pl"/></svg>إعادة التصميم</button><button class="btn alt" onclick="generate()"><svg class="i"><use href="#i-rf"/></svg>إعادة توليد المحتوى</button></div>
       <div class="err" id="err2"></div>
     </div>
     <div><div class="cbanner" id="colorBanner" role="button" tabindex="0" onclick="$('colorSel').focus()">اختر اللون من قائمة «لون المطوية» لتظهر صور المطوية المناسبة له.</div><div class="tabs" id="sidetabs"></div><p class="hint">اضغط على أي نص لتعديله • اضغط على الرسمة لتبديلها • اضغط على الصورة الكبيرة لرفع صورتك</p>
@@ -571,7 +572,7 @@ function drawPv(){
   $('pvth').innerHTML=sheetStr(S.type,S.pvSide,DES[S.pv],S.pv);
 }
 function pick(ix){
-  const d=DES[ix];S.tpl=d[0];S.pal=ix>=0?d[1]:0;const P=PALS[d[1]];S.c1=P[1];S.c2=P[2];S.soft=P[3];S.q=P[4];S.dname=d[2];S.itemId=null;S.data=null;S.base={c1:S.c1,c2:S.c2,soft:S.soft,q:S.q,pal:S.pal};S.cs='';
+  const d=DES[ix];S.tpl=d[0];S.pal=ix>=0?d[1]:0;const P=PALS[d[1]];S.c1=P[1];S.c2=P[2];S.soft=P[3];S.q=P[4];S.dname=d[2];S.itemId=null;S.data=null;S.base={c1:S.c1,c2:S.c2,soft:S.soft,q:S.q,pal:S.pal};S.cs=String(d[1]);
   $('modal').classList.add('hide');$('chosen').textContent=`التصميم المختار: ${TYPES[S.type].name} — ${d[2]}`;drawOpts();go('form');
 }
 addEventListener('resize',()=>{thumbFit();if(S.data)fit()});
@@ -607,7 +608,7 @@ async function generate(){
   const inEd=!$('editor').classList.contains('hide'),T=TYPES[S.type];
   $('load').classList.remove('hide');
   let data;
-  try{throw new Error('openai_only')/* التوليد عبر OpenAI فقط من مشروع الخادم؛ لا توليد بـ Claude هنا */}
+  try{if(!sample)throw new Error('nosample');data=await aiRetry(info,T.n,S.type)}
   catch(e){
     $('load').classList.add('hide');console.error('generate failed',e);
     const m=e&&e.message==='openai_only'?'هذه الصفحة لا تولّد المطويات. التوليد يتم عبر OpenAI فقط من مشروع الخادم (qirtas-backend): شغّله بعد وضع OPENAI_API_KEY في .env.local ثم افتح http://localhost:3000. لم يتم إنشاء أي مطوية.':e&&e.message==='nosample'?'خدمة الذكاء الاصطناعي غير متاحة في هذه الصفحة حالياً. افتح الموقع من حسابك في claude.ai ثم أعد المحاولة. لم يتم إنشاء أي مطوية.':'تعذّر توليد محتوى الدرس من الذكاء الاصطناعي، ولم يتم إنشاء مطوية فارغة. فضلاً حاول مرة أخرى.'+why(e);
@@ -647,7 +648,7 @@ function fit(){
   const k=Math.min(1,(st.clientWidth-28)/w);
   $('scaler').style.transform=`scale(${k})`;st.style.height=(h*k+28)+'px';
 }
-$('sheet').addEventListener('click',e=>{const ar=e.target.closest('.art');if(ar){const k=ARTK[(ARTK.indexOf(ar.dataset.k)+1)%ARTK.length];ar.dataset.k=k;ar.innerHTML=art(k);return}if(e.target.closest('.imgslot'))$('imgin').click()});
+$('sheet').addEventListener('click',e=>{const ar=e.target.closest('.art');if(ar){const k=ARTK[(ARTK.indexOf(ar.dataset.k)+1)%ARTK.length];ar.dataset.k=k;ar.innerHTML=art(k);return}if(e.target.closest('.imgslot')&&edOk())$('imgin').click()});
 $('imgin').onchange=e=>{
   const f=e.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1400/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.img=c.toDataURL('image/jpeg',.9);applyStyle()};im.src=r.result};
@@ -698,7 +699,9 @@ function paintCart(){
   $('fabn').textContent=c.length;$('fabt').textContent=c.length?fmt(t):'';
   $('fab').classList.toggle('hide',!ITEMS.length&&!ORDERS.length||['checkout','success','admin'].some(v=>!$(v).classList.contains('hide')));
 }
-function dlLabel(){
+function edOk(){return isPaid(ITEMS.find(x=>x.id===S.itemId))}
+function lockEd(){const ok=edOk();['e_tpl','colorSel'].forEach(i=>{$(i).disabled=!ok});document.querySelectorAll('.lk-ed').forEach(b=>{b.disabled=!ok});$('lockNote').classList.toggle('hide',ok)}
+function dlLabel(){lockEd();
   const it=ITEMS.find(x=>x.id===S.itemId),ok=isPaid(it),b=$('dl');
   b.className=ok?'btn gold':'btn alt';
   b.innerHTML=`<svg class="i"><use href="#i-${ok?'dl':'lk'}"/></svg>`+(ok?'تحميل PDF للطباعة':'تحميل PDF (بعد الدفع)');$('prt').className='btn alt';$('prt').innerHTML=`<svg class="i"><use href="#i-${ok?'fl':'lk'}"/></svg>`+(ok?'طباعة مباشرة':'طباعة (بعد الدفع)');
