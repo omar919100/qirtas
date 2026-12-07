@@ -619,7 +619,7 @@ async function generate(){
   $('load').classList.remove('hide');
   let data;
   let aimg=null;
-  try{if(!sample)throw new Error('nosample');$('loadmsg').textContent='جارٍ كتابة محتوى المطوية…';data=await aiRetry(info,T.n,S.type);$('loadmsg').textContent='جارٍ رسم المطوية بالذكاء الاصطناعي… قد يستغرق دقيقة أو دقيقتين';aimg=await drawImg(info,data,S.type)}
+  try{if(!sample)throw new Error('nosample');$('loadmsg').textContent='جارٍ كتابة محتوى المطوية…';data=await aiRetry(info,T.n,S.type);$('loadmsg').textContent='جارٍ رسم المطوية بالذكاء الاصطناعي… قد يستغرق دقيقة أو دقيقتين';aimg=await drawImg(info,data,S.type).catch(e=>{console.warn('image failed, using template',e&&e.code);return null})}
   catch(e){
     $('load').classList.add('hide');console.error('generate failed',e);
     const m=e&&e.message==='openai_only'?'هذه الصفحة لا تولّد المطويات. التوليد يتم عبر OpenAI فقط من مشروع الخادم (qirtas-backend): شغّله بعد وضع OPENAI_API_KEY في .env.local ثم افتح http://localhost:3000. لم يتم إنشاء أي مطوية.':e&&e.message==='nosample'?'خدمة الذكاء الاصطناعي غير متاحة في هذه الصفحة حالياً. افتح الموقع من حسابك في claude.ai ثم أعد المحاولة. لم يتم إنشاء أي مطوية.':'تعذّر توليد محتوى الدرس من الذكاء الاصطناعي، ولم يتم إنشاء مطوية فارغة. فضلاً حاول مرة أخرى.'+why(e);
