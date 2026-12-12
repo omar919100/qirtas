@@ -1,62 +1,118 @@
-// مسار خادم على Vercel: يرسم المطوية كاملة كصورة عبر نموذج الرسم من OpenAI.
-// المفتاح يُقرأ من متغير البيئة OPENAI_API_KEY (أو OPEN_API_KEY) ولا يظهر للزوار.
-// يمكن تحديد النموذج والجودة من Vercel بالمتغيرين OPENAI_IMAGE_MODEL و OPENAI_IMAGE_QUALITY.
-const SIZES = { L: '1536x1024', P: '1024x1536' };
-const DALLE = { L: '1792x1024', P: '1024x1792' };
+// مسار خادم على Vercel: يرسم المطوية كاملة كصورة.
+// إذا وُجد GEMINI_API_KEY يستخدم نموذج الرسم من Google (Nano Banana Pro)،
+// وإلا يجرب نماذج الرسم من OpenAI (تحتاج توثيق الحساب).
+// المفاتيح تُقرأ من متغيرات البيئة في Vercel ولا تظهر للزوار.
+let sharp = null;
+try { sharp = require('sharp'); } catch (e) { sharp = null; }
 
-function req(key, model, prompt, or) {
-  const dalle = model === 'dall-e-3';
-  const body = dalle
-    ? { model, prompt: prompt.slice(0, 3900), size: DALLE[or] || DALLE.L, quality: 'hd', response_format: 'b64_json', n: 1 }
-    : { model, prompt, size: SIZES[or] || SIZES.L, quality: process.env.OPENAI_IMAGE_QUALITY || 'high', output_format: 'jpeg', output_compression: 88, n: 1 };
-  return fetch('https://api.openai.com/v1/images/generations', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-    body: JSON.stringify(body)
-  });
+const MAX_OUT = 4 * 1024 * 1024; // حد حجم الرد في Vercel تقريباً 4.5MB
+
+async function toJpeg(b64, mime) {
+  if (sharp) {
+    try {
+      const buf = await sharp(Buffer.from(b64, 'base64')).jpeg({ quality: 88, mozjpeg: true }).toBuffer();
+      return 'data:image/jpeg;base64,' + buf.toString('base64');
+    } catch (e) { /* نرجع الصورة كما هي */ }
+  }
+  return 'data:' + (mime || 'image/png') + ';base64,' + b64;
 }
 
-module.exports = async (req0, res) => {
-  if (req0.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
+/* ---------- Google: Nano Banana Pro ---------- */
+async function gemini(key, prompt, or, tried) {
+  const models = [...new Set([process.env.GEMINI_IMAGE_MODEL, 'gemini-3-pro-image', 'gemini-3-pro-image-preview'].filter(Boolean))];
+  for (const model of models) {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: or === 'P' ? '3:4' : '4:3', imageSize: process.env.GEMINI_IMAGE_SIZE || '2K' }
+        }
+      })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      const img = parts.find(p => p.inlineData || p.inline_data);
+      if (!img) {
+        const reason = (j.candidates && j.candidates[0] && j.candidates[0].finishReason) || (j.promptFeedback && j.promptFeedback.blockReason) || 'no_image';
+        return { error: /SAFETY|BLOCK|PROHIBITED/i.test(reason) ? 'blocked' : 'empty', detail: reason, model };
+      }
+      const d = img.inlineData || img.inline_data;
+      return { image: await toJpeg(d.data, d.mimeType || d.mime_type), model };
+    }
+    const msg = (j.error && j.error.message) || '';
+    tried.push(model + ': ' + msg.slice(0, 160));
+    if (r.status === 404 || /not found|not supported/i.test(msg)) continue;
+    const st = (j.error && j.error.status) || '';
+    return {
+      status: r.status,
+      error: r.status === 429 || st === 'RESOURCE_EXHAUSTED' ? 'rate_limited'
+        : /billing|FAILED_PRECONDITION/i.test(msg + st) ? 'billing'
+        : r.status === 400 && /API key/i.test(msg) ? 'no_key'
+        : 'gemini_' + r.status,
+      detail: msg.slice(0, 200), model
+    };
+  }
+  return { status: 403, error: 'no_image_model' };
+}
+
+/* ---------- OpenAI (احتياطي) ---------- */
+async function openai(key, prompt, or, tried) {
+  const SIZES = { L: '1536x1024', P: '1024x1536' };
+  const models = [...new Set([process.env.OPENAI_IMAGE_MODEL, 'gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini'].filter(Boolean))];
+  for (const model of models) {
+    const r = await fetch('https://api.openai.com/v1/images/generations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, prompt, size: SIZES[or] || SIZES.L, quality: process.env.OPENAI_IMAGE_QUALITY || 'high', output_format: 'jpeg', output_compression: 88, n: 1 })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      const b64 = j.data && j.data[0] && j.data[0].b64_json;
+      return b64 ? { image: 'data:image/jpeg;base64,' + b64, model } : { error: 'empty', model };
+    }
+    const t = (j.error && (j.error.code || j.error.type)) || '';
+    const msg = (j.error && j.error.message) || '';
+    tried.push(model + ': ' + msg.slice(0, 160));
+    if (/does not exist|not found|must be verified|verify|not have access|model_not_found/i.test(msg + ' ' + t) || r.status === 403 || r.status === 404) continue;
+    return {
+      status: r.status,
+      error: t === 'insufficient_quota' ? 'quota' : t === 'moderation_blocked' ? 'blocked' : r.status === 429 ? 'rate_limited' : 'openai_' + r.status,
+      detail: msg.slice(0, 200), model
+    };
+  }
+  return { status: 403, error: 'no_image_model' };
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'method_not_allowed' });
 
   // يقبل الطلبات القادمة من موقعك فقط
-  const origin = req0.headers.origin || req0.headers.referer || '';
-  const host = req0.headers['x-forwarded-host'] || req0.headers.host || '';
+  const origin = req.headers.origin || req.headers.referer || '';
+  const host = req.headers['x-forwarded-host'] || req.headers.host || '';
   if (origin && host && !origin.includes(host)) return res.status(403).json({ error: 'forbidden' });
 
-  const key = process.env.OPENAI_API_KEY || process.env.OPEN_API_KEY;
-  if (!key) return res.status(500).json({ error: 'no_key', code: 'no_key' });
-
-  let body = req0.body;
+  let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   const prompt = String((body && body.prompt) || '');
   const or = body && body.or;
   if (!prompt || prompt.length > 12000) return res.status(400).json({ error: 'bad_prompt', code: 'bad_prompt' });
 
-  // يجرب النماذج بالترتيب: إذا كان النموذج غير متاح لحسابك ينتقل للذي بعده
-  const models = [...new Set([process.env.OPENAI_IMAGE_MODEL, 'gpt-image-1.5', 'gpt-image-1', 'gpt-image-1-mini', 'dall-e-3'].filter(Boolean))];
+  const gKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
+  const oKey = process.env.OPENAI_API_KEY || process.env.OPEN_API_KEY;
+  if (!gKey && !oKey) return res.status(500).json({ error: 'no_key', code: 'no_key' });
+
   const tried = [];
   try {
-    for (const model of models) {
-      const r = await req(key, model, prompt, or);
-      const j = await r.json().catch(() => ({}));
-      if (r.ok) {
-        const b64 = j.data && j.data[0] && j.data[0].b64_json;
-        if (!b64) return res.status(502).json({ error: 'empty', code: 'empty', model });
-        return res.status(200).json({ image: 'data:image/jpeg;base64,' + b64, model, tried });
-      }
-      const t = (j.error && (j.error.code || j.error.type)) || '';
-      const msg = (j.error && j.error.message) || '';
-      tried.push(model + ': ' + msg.slice(0, 160));
-      const unavailable = /does not exist|not found|must be verified|verify|not have access|model_not_found/i.test(msg + ' ' + t) || r.status === 403 || r.status === 404;
-      if (unavailable) continue;
-      const code = t === 'insufficient_quota' ? 'quota'
-        : t === 'moderation_blocked' ? 'blocked'
-        : r.status === 429 ? 'rate_limited'
-        : 'openai_' + r.status;
-      return res.status(r.status).json({ error: code, code, model, detail: msg.slice(0, 200), tried });
+    const out = gKey ? await gemini(gKey, prompt, or, tried) : await openai(oKey, prompt, or, tried);
+    if (out.image) {
+      if (out.image.length > MAX_OUT) return res.status(502).json({ error: 'too_big', code: 'too_big', model: out.model });
+      return res.status(200).json({ image: out.image, model: out.model, provider: gKey ? 'google' : 'openai' });
     }
-    return res.status(403).json({ error: 'no_image_model', code: 'no_image_model', tried });
+    return res.status(out.status || 502).json({ error: out.error, code: out.error, detail: out.detail, model: out.model, tried });
   } catch (e) {
     return res.status(502).json({ error: 'network', code: 'network', tried });
   }
