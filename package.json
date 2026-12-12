@@ -1,0 +1,7 @@
+{
+  "name": "qirtas",
+  "private": true,
+  "dependencies": {
+    "sharp": "^0.34.0"
+  }
+}
