@@ -1,5 +1,5 @@
 // مسار خادم على Vercel: يرسم المطوية كاملة كصورة.
-// إذا وُجد GEMINI_API_KEY يستخدم نموذج الرسم من Google (Nano Banana Pro)،
+// الأولوية: OPENROUTER_API_KEY ثم GEMINI_API_KEY (Nano Banana Pro من Google)،
 // وإلا يجرب نماذج الرسم من OpenAI (تحتاج توثيق الحساب).
 // المفاتيح تُقرأ من متغيرات البيئة في Vercel ولا تظهر للزوار.
 let sharp = null;
@@ -15,6 +15,38 @@ async function toJpeg(b64, mime) {
     } catch (e) { /* نرجع الصورة كما هي */ }
   }
   return 'data:' + (mime || 'image/png') + ';base64,' + b64;
+}
+
+/* ---------- OpenRouter: نفس نموذج Google (Nano Banana Pro) بدفع مباشر ---------- */
+async function openrouter(key, prompt, or, tried) {
+  const models = [...new Set([process.env.OPENROUTER_IMAGE_MODEL, 'google/gemini-3-pro-image', 'google/gemini-3-pro-image-preview'].filter(Boolean))];
+  for (const model of models) {
+    const r = await fetch('https://openrouter.ai/api/v1/images', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ model, prompt, response_format: 'b64_json', resolution: process.env.GEMINI_IMAGE_SIZE || '2K', aspect_ratio: or === 'P' ? '3:4' : '4:3', n: 1 })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) {
+      const d = j.data && j.data[0];
+      if (d && d.b64_json) return { image: await toJpeg(d.b64_json, d.media_type), model };
+      if (d && d.url) {
+        const ir = await fetch(d.url);
+        const buf = Buffer.from(await ir.arrayBuffer());
+        return { image: await toJpeg(buf.toString('base64'), ir.headers.get('content-type')), model };
+      }
+      return { error: 'empty', model };
+    }
+    const msg = (j.error && j.error.message) || '';
+    tried.push(model + ': ' + msg.slice(0, 160));
+    if (r.status === 404 || /not found|no endpoints|not a valid model/i.test(msg)) continue;
+    return {
+      status: r.status,
+      error: r.status === 402 ? 'quota' : r.status === 429 ? 'rate_limited' : r.status === 401 ? 'no_key' : /moderat|safety|blocked/i.test(msg) ? 'blocked' : 'openrouter_' + r.status,
+      detail: msg.slice(0, 200), model
+    };
+  }
+  return { status: 403, error: 'no_image_model' };
 }
 
 /* ---------- Google: Nano Banana Pro ---------- */
@@ -101,16 +133,17 @@ module.exports = async (req, res) => {
   const or = body && body.or;
   if (!prompt || prompt.length > 12000) return res.status(400).json({ error: 'bad_prompt', code: 'bad_prompt' });
 
+  const rKey = process.env.OPENROUTER_API_KEY;
   const gKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY;
   const oKey = process.env.OPENAI_API_KEY || process.env.OPEN_API_KEY;
-  if (!gKey && !oKey) return res.status(500).json({ error: 'no_key', code: 'no_key' });
+  if (!rKey && !gKey && !oKey) return res.status(500).json({ error: 'no_key', code: 'no_key' });
 
   const tried = [];
   try {
-    const out = gKey ? await gemini(gKey, prompt, or, tried) : await openai(oKey, prompt, or, tried);
+    const out = rKey ? await openrouter(rKey, prompt, or, tried) : gKey ? await gemini(gKey, prompt, or, tried) : await openai(oKey, prompt, or, tried);
     if (out.image) {
       if (out.image.length > MAX_OUT) return res.status(502).json({ error: 'too_big', code: 'too_big', model: out.model });
-      return res.status(200).json({ image: out.image, model: out.model, provider: gKey ? 'google' : 'openai' });
+      return res.status(200).json({ image: out.image, model: out.model, provider: rKey ? 'openrouter' : gKey ? 'google' : 'openai' });
     }
     return res.status(out.status || 502).json({ error: out.error, code: out.error, detail: out.detail, model: out.model, tried });
   } catch (e) {
